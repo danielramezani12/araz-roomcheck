@@ -212,7 +212,7 @@ function pickName() {
   h += '<button data-me="">همهٔ طبقه‌ها</button>';
   h += '<button class="apbtn" data-aps="1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="19" r="1.8" fill="currentColor"/><path d="M8.46 15.46A5 5 0 0 1 15.54 15.46M5.28 12.28A9.5 9.5 0 0 1 18.72 12.28M2.1 9.1A14 14 0 0 1 21.9 9.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>اکسس پوینت‌ها</button></div>';
   S.apView = false;
-  hideWarn();  // نوار قرمز فقط داخل صفحهٔ هر کارشناس
+  warn(true);  // صفحهٔ اول: فقط «دوره امروز تمام می‌شود» و مانند آن، بدون تعداد اتاق
   el('main').innerHTML = h; el('prog').style.width = '0';
   el('nav').innerHTML = ''; el('sub').textContent = S.init.label || '';
 }
@@ -559,20 +559,22 @@ function endFromLabel(label) {
   return isoOf(best.end);
 }
 function hideWarn() { var w = el('warn'); if (w) { w.className = 'warn'; w.textContent = ''; } }
-function warn() {
-  try { warnInner(); } catch (e) { var w = el('warn'); if (w) w.className = 'warn'; }  // هشدار هیچ‌وقت برنامه را خراب نکند
+function warn(general) {
+  try { warnInner(general); } catch (e) { var w = el('warn'); if (w) w.className = 'warn'; }  // هشدار هیچ‌وقت برنامه را خراب نکند
 }
-function warnInner() {
+// general = صفحهٔ اول (انتخاب اسم): فقط روز پایان دوره، بدون تعداد اتاق
+function warnInner(general) {
   var w = el('warn'); if (!w) return;
   w.className = 'warn'; w.textContent = '';
   var end = S.init && (S.init.end || endFromLabel(S.init.label));
-  if (!end || !S.me) return;
+  if (!end || (!general && !S.me)) return;
   var d = dayNum(end) - dayNum(tehranToday());  // ۰ = روز آخر (استراحت)
   if (d < 0 || d > 2) return;
+  var msg = d === 2 ? 'فردا آخرین روز کاری این دوره است' : d === 1 ? 'امروز آخرین روز کاری این دوره است' : 'دوره امروز تمام می‌شود';
+  if (general) { w.className = 'warn on'; w.textContent = msg; return; }
   var left = myLeft(); if (!left) return;
   w.className = 'warn on';
-  w.textContent = (d === 2 ? 'فردا آخرین روز کاری این دوره است' : d === 1 ? 'امروز آخرین روز کاری این دوره است' : 'دوره امروز تمام می‌شود') +
-    ' | ' + left + ' اتاق شما هنوز چک نشده';
+  w.textContent = msg + ' | ' + left + ' اتاق شما هنوز چک نشده';
 }
 function progress() {
   notice();
