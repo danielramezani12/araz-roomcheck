@@ -472,8 +472,35 @@ function notice() {
   n.innerHTML = left.length ? 'هنوز چک نشده (' + left.length + '): ' + rooms(left) +
     (carry.length ? '<br><b>از دورهٔ قبل پیگیری شود: ' + rooms(carry) + '</b>' : '') : '';
 }
+// ---------- هشدار روزهای آخر دوره (روز آخر دوره = استراحت) ----------
+function tehranToday() {
+  try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
+  catch (e) { return new Date().toISOString().slice(0, 10); }
+}
+function dayNum(iso) { var p = String(iso).split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]) / 864e5; }
+// اتاق‌های چک‌نشدهٔ این کارشناس در همهٔ طبقه‌هایش (از نسخهٔ روی گوشی)
+function myLeft() {
+  var n = 0;
+  myFloors().forEach(function (f) {
+    var full = cacheGet(f.name); if (!full) return;
+    view(full, f.name).forEach(function (r) { var st = status(r)[0]; if (st === '' || st === 'guest') n++; });
+  });
+  return n;
+}
+function warn() {
+  var w = el('warn'); if (!w) return;
+  w.className = 'warn'; w.textContent = '';
+  if (!S.init || !S.init.end || !S.me) return;
+  var d = dayNum(S.init.end) - dayNum(tehranToday());  // ۰ = روز آخر (استراحت)
+  if (d < 0 || d > 2) return;
+  var left = myLeft(); if (!left) return;
+  w.className = 'warn on';
+  w.textContent = (d === 2 ? 'فردا آخرین روز کاری این دوره است' : d === 1 ? 'امروز آخرین روز کاری این دوره است' : 'دوره امروز تمام می‌شود') +
+    ' | ' + left + ' اتاق شما هنوز چک نشده';
+}
 function progress() {
   notice();
+  warn();
   var done = S.rooms.filter(function (r) { return status(r)[0] !== ''; }).length;
   el('prog').style.width = (S.rooms.length ? Math.round(100 * done / S.rooms.length) : 0) + '%';
   // خط اول: نام و پیشرفت طبقه؛ خط دوم: نام و تاریخ دوره
