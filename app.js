@@ -200,7 +200,6 @@ function boot() {
 ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false }); });
 document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (r) { r.update(); }).catch(function () {});
-boot();
 
 function findPerson(name) { return S.people.filter(function (p) { return p.name === name; })[0] || null; }
 
@@ -559,6 +558,9 @@ function endFromLabel(label) {
   return isoOf(best.end);
 }
 function warn() {
+  try { warnInner(); } catch (e) { var w = el('warn'); if (w) w.className = 'warn'; }  // هشدار هیچ‌وقت برنامه را خراب نکند
+}
+function warnInner() {
   var w = el('warn'); if (!w) return;
   w.className = 'warn'; w.textContent = '';
   var end = S.init && (S.init.end || endFromLabel(S.init.label));
@@ -662,3 +664,5 @@ document.addEventListener('change', function (e) {
     toast(dup ? 'اکسس پوینت از اتاق ' + dup.room + ' به اتاق ' + r.room + ' منتقل شد' : mac ? 'MAC ثبت شد' : 'MAC پاک شد', 3500);
   }
 });
+// شروع برنامه آخر فایل: همهٔ متغیرها و کلیک‌ها باید قبلش آماده باشند (با دادهٔ ذخیره‌شده، صفحه همین‌جا ساخته می‌شود)
+boot();
