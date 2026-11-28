@@ -487,11 +487,83 @@ function myLeft() {
   });
   return n;
 }
+// تقویم جلالی (همان توابع Apps Script) برای وقتی که تاریخ پایان دوره از سرور نرسیده
+var BREAKS_ = [-61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178];
+function div_(a, b) { return ~~(a / b); }
+function mod_(a, b) { return a - ~~(a / b) * b; }
+function jalCal_(jy, withoutLeap) {
+  var gy = jy + 621;
+  var leapJ = -14, jp = BREAKS_[0], jm, jump, n;
+  for (var i = 1; i < BREAKS_.length; i++) {
+    jm = BREAKS_[i]; jump = jm - jp;
+    if (jy < jm) break;
+    leapJ = leapJ + div_(jump, 33) * 8 + div_(mod_(jump, 33), 4);
+    jp = jm;
+  }
+  n = jy - jp;
+  leapJ = leapJ + div_(n, 33) * 8 + div_(mod_(n, 33) + 3, 4);
+  if (mod_(jump, 33) === 4 && jump - n === 4) leapJ += 1;
+  var leapG = div_(gy, 4) - div_((div_(gy, 100) + 1) * 3, 4) - 150;
+  var march = 20 + leapJ - leapG;
+  if (withoutLeap) return { gy: gy, march: march };
+  if (jump - n < 6) n = n - jump + div_(jump + 4, 33) * 33;
+  var leap = mod_(mod_(n + 1, 33) - 1, 4);
+  if (leap === -1) leap = 4;
+  return { leap: leap, gy: gy, march: march };
+}
+function g2d_(gy, gm, gd) {
+  var d = div_((gy + div_(gm - 8, 6) + 100100) * 1461, 4) + div_(153 * mod_(gm + 9, 12) + 2, 5) + gd - 34840408;
+  return d - div_(div_(gy + 100100 + div_(gm - 8, 6), 100) * 3, 4) + 752;
+}
+function d2g_(jdn) {
+  var j = 4 * jdn + 139361631;
+  j = j + div_(div_(4 * jdn + 183187720, 146097) * 3, 4) * 4 - 3908;
+  var i = div_(mod_(j, 1461), 4) * 5 + 308;
+  var gd = div_(mod_(i, 153), 5) + 1;
+  var gm = mod_(div_(i, 153), 12) + 1;
+  var gy = div_(j, 1461) - 100100 + div_(8 - gm, 6);
+  return { gy: gy, gm: gm, gd: gd };
+}
+function j2d_(jy, jm, jd) {
+  var r = jalCal_(jy, true);
+  return g2d_(r.gy, 3, r.march) + (jm - 1) * 31 - div_(jm, 7) * (jm - 7) + jd - 1;
+}
+function d2j_(jdn) {
+  var gy = d2g_(jdn).gy;
+  var jy = gy - 621;
+  var r = jalCal_(jy, false);
+  var k = jdn - g2d_(gy, 3, r.march);
+  if (k >= 0) {
+    if (k <= 185) return { jy: jy, jm: 1 + div_(k, 31), jd: mod_(k, 31) + 1 };
+    k -= 186;
+  } else {
+    jy -= 1; k += 179;
+    if (r.leap === 1) k += 1;
+  }
+  return { jy: jy, jm: 7 + div_(k, 30), jd: mod_(k, 30) + 1 };
+}
+var MONTHS_ = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+function isoOf(jdn) { var g = d2g_(jdn); return g.gy + '-' + ('0' + g.gm).slice(-2) + '-' + ('0' + g.gd).slice(-2); }
+// «دوره اول آذر (...)» → تاریخ پایان دوره (نزدیک‌ترین سال به امروز)
+function endFromLabel(label) {
+  var m = String(label || '').match(/دوره?\s+(اول|دوم|سوم|چهارم)\s+(\S+)/);
+  if (!m) return '';
+  var part = ['اول', 'دوم', 'سوم', 'چهارم'].indexOf(m[1]), jm = MONTHS_.indexOf(m[2]) + 1;
+  if (part < 0 || !jm) return '';
+  var t = tehranToday().split('-').map(Number), today = g2d_(t[0], t[1], t[2]), ty = d2j_(today).jy, best = null;
+  [ty - 1, ty, ty + 1].forEach(function (jy) {
+    var start = j2d_(jy, jm, [1, 8, 16, 24][part]);
+    var endDay = part < 3 ? [1, 8, 16, 24][part + 1] - 1 : (jm <= 6 ? 31 : jm <= 11 ? 30 : (jalCal_(jy, false).leap === 0 ? 30 : 29));
+    if (!best || Math.abs(start - today) < Math.abs(best.start - today)) best = { start: start, end: j2d_(jy, jm, endDay) };
+  });
+  return isoOf(best.end);
+}
 function warn() {
   var w = el('warn'); if (!w) return;
   w.className = 'warn'; w.textContent = '';
-  if (!S.init || !S.init.end || !S.me) return;
-  var d = dayNum(S.init.end) - dayNum(tehranToday());  // ۰ = روز آخر (استراحت)
+  var end = S.init && (S.init.end || endFromLabel(S.init.label));
+  if (!end || !S.me) return;
+  var d = dayNum(end) - dayNum(tehranToday());  // ۰ = روز آخر (استراحت)
   if (d < 0 || d > 2) return;
   var left = myLeft(); if (!left) return;
   w.className = 'warn on';
