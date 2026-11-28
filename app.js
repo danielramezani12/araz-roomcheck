@@ -212,6 +212,7 @@ function pickName() {
   h += '<button data-me="">همهٔ طبقه‌ها</button>';
   h += '<button class="apbtn" data-aps="1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="19" r="1.8" fill="currentColor"/><path d="M8.46 15.46A5 5 0 0 1 15.54 15.46M5.28 12.28A9.5 9.5 0 0 1 18.72 12.28M2.1 9.1A14 14 0 0 1 21.9 9.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>اکسس پوینت‌ها</button></div>';
   S.apView = false;
+  hideWarn();  // نوار قرمز فقط داخل صفحهٔ هر کارشناس
   el('main').innerHTML = h; el('prog').style.width = '0';
   el('nav').innerHTML = ''; el('sub').textContent = S.init.label || '';
 }
@@ -382,7 +383,7 @@ function fetchAps() {
   return api('aps').then(function (list) { list = apOverlay(list); mem(apsKey(), JSON.stringify(list)); return list; });
 }
 function loadAps() {
-  S.apView = true; S.shown = null;
+  S.apView = true; S.shown = null; hideWarn();
   renderNav(); window.scrollTo(0, 0);
   el('prog').style.width = '0';
   el('sub').innerHTML = esc((S.me ? S.me + ' | ' : '') + 'اکسس پوینت‌ها') + (S.init.label ? '<br>' + esc(S.init.label) : '');
@@ -557,6 +558,7 @@ function endFromLabel(label) {
   });
   return isoOf(best.end);
 }
+function hideWarn() { var w = el('warn'); if (w) { w.className = 'warn'; w.textContent = ''; } }
 function warn() {
   try { warnInner(); } catch (e) { var w = el('warn'); if (w) w.className = 'warn'; }  // هشدار هیچ‌وقت برنامه را خراب نکند
 }
