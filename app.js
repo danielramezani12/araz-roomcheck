@@ -421,13 +421,33 @@ function apFilter() {
   });
   el('aplist').innerHTML = h || '<div class="msg">چیزی پیدا نشد.</div>';
 }
+// توضیحات اتاق می‌تواند هم وضعیت داشته باشد هم متن: «خارج از سرویس | لوله ترکیده»
+var SEP = ' | ';
+function noteTag(n) {
+  n = String(n || '');
+  if (n === GUEST || n.indexOf(GUEST + SEP) === 0) return GUEST;
+  if (n === OOS || n.indexOf(OOS + SEP) === 0) return OOS;
+  return '';
+}
+function noteText(n) {
+  n = String(n || ''); var t = noteTag(n);
+  if (t) return n.slice(t.length + SEP.length).trim();
+  return n === NO_GUEST ? '' : n;
+}
+function makeNote(tag, text) { text = String(text || '').trim(); return tag ? (text ? tag + SEP + text : tag) : text; }
 function status(r) {
-  if (r.note === GUEST) return ['guest', 'مهمان دارد'];
-  if (r.note === OOS) return ['oos', OOS];
+  var tag = noteTag(r.note);
+  if (tag === GUEST) return ['guest', 'مهمان دارد'];
+  if (tag === OOS) return ['oos', OOS];
   if (r.note && r.note !== NO_GUEST) return ['defect', 'نقص'];
   var n = r.items.filter(Boolean).length;
   if (n === 7) return ['done', 'چک شد'];
   return n ? ['part', 'ناقص'] : ['', 'مانده'];
+}
+// متن توضیحات همان لحظه (حتی اگر هنوز از کادر بیرون نیامده باشد)
+function cardText(i) {
+  var ta = document.querySelector('#r' + i + ' textarea');
+  return ta ? ta.value : noteText(S.rooms[i].note);
 }
 function card(i) {
   var r = S.rooms[i], s = status(r), h = '';
@@ -438,7 +458,7 @@ function card(i) {
   r.items.forEach(function (v, k) { h += '<button class="t' + (v ? ' on' : '') + '" data-i="' + i + '" data-k="' + k + '">' + LABELS[k] + '</button>'; });
   h += '<button class="t' + (r.ap ? ' on' : '') + '" data-i="' + i + '" data-k="ap">AP</button></div>';
   h += '<div class="acts"><button class="big all" data-i="' + i + '" data-a="all">همه ✓</button><button class="big gst" data-i="' + i + '" data-a="guest">مهمان دارد</button><button class="big oosb" data-i="' + i + '" data-a="oos">خارج از سرویس</button></div>';
-  var note = (r.note === GUEST || r.note === NO_GUEST || r.note === OOS) ? '' : r.note;
+  var note = noteText(r.note);
   h += '<textarea data-i="' + i + '" dir="rtl" placeholder="توضیحات و نواقص (اختیاری)">' + esc(note) + '</textarea>';
   if (r.ap) h += '<div class="macbox"><label>MAC اکسس پوینت</label><input class="mac" id="mac' + i + '" data-i="' + i + '" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="AA:BB:CC:DD:EE:FF" value="' + esc(r.mac || '') + '"></div>';
   h += '</div>';
@@ -459,6 +479,14 @@ function render() {
   h += '<div id="notice"></div>';
   S.rooms.forEach(function (r, i) { h += card(i); });
   el('main').innerHTML = h; progress();
+}
+// فقط رنگ و برچسب وضعیت کارت (بدون ساختن دوبارهٔ دکمه‌ها و کادر متن)
+function restatus(i) {
+  var c = el('r' + i); if (!c) return;
+  var s = status(S.rooms[i]);
+  c.className = 'room ' + s[0];
+  var b = c.querySelector('.st'); if (b) b.textContent = s[1];
+  progress();
 }
 function redraw(i) { var c = el('r' + i); if (c) c.outerHTML = card(i); progress(); }
 // بالای طبقه: اتاق‌هایی که این دوره هنوز چک نشده‌اند (وضعیت «مانده» یا «مهمان دارد»)، و از بین آن‌ها اتاق‌های پیگیری دورهٔ قبل
@@ -642,17 +670,22 @@ document.addEventListener('click', function (e) {
   else if (a === 'all') {
     var v = !r.items.every(Boolean);
     r.items = r.items.map(function () { return v; });
-    if (v && (r.note === GUEST || r.note === OOS)) { r.note = ''; save(i, 'note', ''); }
+    if (v && noteTag(r.note)) { r.note = makeNote('', cardText(i)); save(i, 'note', r.note); }  // متن توضیحات می‌ماند
     save(i, 'all', v);
-  } else if (a === 'guest') { r.note = r.note === GUEST ? '' : GUEST; save(i, 'note', r.note); }
-  else if (a === 'oos') { r.note = r.note === OOS ? '' : OOS; save(i, 'note', r.note); }
+  } else if (a === 'guest' || a === 'oos') {
+    // وضعیت مهمان / خارج از سرویس روشن یا خاموش می‌شود ولی متن توضیحات پاک نمی‌شود
+    var tag = a === 'guest' ? GUEST : OOS;
+    r.note = makeNote(noteTag(r.note) === tag ? '' : tag, cardText(i));
+    save(i, 'note', r.note);
+  }
   redraw(i);
 });
 document.addEventListener('change', function (e) {
   var t = e.target; if (!t.hasAttribute('data-i')) return;
   var i = +t.getAttribute('data-i'), r = S.rooms[i];
   if (!r) return;
-  if (t.tagName === 'TEXTAREA') { r.note = t.value.trim(); save(i, 'note', r.note); redraw(i); }
+  // کارت دوباره ساخته نمی‌شود تا زدن دکمه‌ای (مثل «خارج از سرویس») بلافاصله بعد از تایپ گم نشود
+  if (t.tagName === 'TEXTAREA') { r.note = makeNote(noteTag(r.note), t.value); save(i, 'note', r.note); restatus(i); }
   else if (t.classList.contains('mac')) {
     var raw = t.value.trim(), mac = raw ? normMac(raw) : '';
     if (mac === null) { toast('MAC باید ۱۲ کاراکتر باشد، مثل AA:BB:CC:DD:EE:FF', 4000); t.value = r.mac || ''; return; }
