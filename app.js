@@ -46,7 +46,14 @@ function setNet(online) {
   NET.online = online;
   var n = qLoad().length, b = el('net');
   if (!online) { b.className = 'net off'; b.textContent = '● آفلاین' + (n ? ' | ' + n + ' مورد روی گوشی ذخیره شده' : '') + ' | با وصل شدن اینترنت خودکار ارسال می‌شود'; }
-  else if (n) { b.className = 'net wait'; b.textContent = 'در حال ارسال ' + n + ' مورد…'; }
+  else if (n) {
+    // ارسال‌های معمولی زیر یک ثانیه تمام می‌شوند؛ نوار فقط اگر طول بکشد ظاهر شود،
+    // وگرنه بالا آمدن ناگهانی‌اش دکمه‌های بالای صفحه را زیر انگشت جابه‌جا می‌کند و ضربه گم می‌شود
+    if (b.className.indexOf('wait') < 0) {
+      clearTimeout(setNet.h);
+      setNet.h = setTimeout(function () { var m = qLoad().length; if (m && NET.online) { b.className = 'net wait'; b.textContent = 'در حال ارسال ' + m + ' مورد…'; } }, 1500);
+    } else b.textContent = 'در حال ارسال ' + n + ' مورد…';
+  }
   else if (PRE.busy) { b.className = 'net wait'; b.textContent = 'در حال ذخیرهٔ طبقه‌ها روی گوشی: ' + PRE.done + ' از ' + PRE.total; }
   else { b.className = 'net'; b.textContent = ''; }
 }
